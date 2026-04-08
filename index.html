@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TaskFlow</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Segoe UI", sans-serif;
+}
+
+body {
+  display: flex;
+  height: 100vh;
+  background: #0f172a;
+  color: white;
+  cursor: none;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 220px;
+  background: #020617;
+  padding: 20px;
+}
+
+.sidebar h2 {
+  margin-bottom: 20px;
+}
+
+.menu-item {
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: rgba(255,255,255,0.1);
+}
+
+/* MAIN */
+.main {
+  flex: 1;
+  padding: 30px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.add-box {
+  display: flex;
+  gap: 10px;
+}
+
+.add-box input {
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+  outline: none;
+}
+
+.add-box button {
+  padding: 10px 15px;
+  border: none;
+  border-radius: 8px;
+  background: #22c55e;
+  color: white;
+  cursor: pointer;
+}
+
+/* CARDS */
+.cards {
+  display: flex;
+  gap: 20px;
+}
+
+.card {
+  flex: 1;
+  padding: 20px;
+  background: #1e293b;
+  border-radius: 12px;
+}
+
+/* TASKS */
+.tasks {
+  margin-top: 25px;
+}
+
+.task {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px;
+  background: #1e293b;
+  margin-bottom: 10px;
+  border-radius: 8px;
+}
+
+.task span {
+  cursor: pointer;
+}
+
+.task button {
+  background: red;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+}
+
+/* CURSOR */
+.cursor {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: white;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.glow {
+  position: absolute;
+  width: 35px;
+  height: 35px;
+  background: rgba(34,197,94,0.3);
+  border-radius: 50%;
+  filter: blur(12px);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h2>TaskFlow</h2>
+  <div class="menu-item">Dashboard</div>
+  <div class="menu-item">Projects</div>
+  <div class="menu-item">Settings</div>
+</div>
+
+<div class="main">
+  <div class="header">
+    <h1>Dashboard</h1>
+    <div class="add-box">
+      <input id="taskInput" placeholder="New task...">
+      <button id="addBtn">Add</button>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><h3>Completed</h3><p id="completed">0</p></div>
+    <div class="card"><h3>Pending</h3><p id="pending">0</p></div>
+  </div>
+
+  <div class="tasks" id="taskList"></div>
+</div>
+
+<div class="cursor"></div>
+<div class="glow"></div>
+<script>
+// ===== DATA =====
+let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+let projects = JSON.parse(localStorage.getItem("projects")) || [];
+let darkMode = JSON.parse(localStorage.getItem("darkMode")) ?? true;
+
+// ===== ELEMENTS =====
+const input = document.getElementById("taskInput");
+const addBtn = document.getElementById("addBtn");
+const list = document.getElementById("taskList");
+const title = document.querySelector(".header h1");
+const main = document.querySelector(".main");
+
+const completedEl = document.getElementById("completed");
+const pendingEl = document.getElementById("pending");
+
+// ===== SAVE =====
+function save() {
+  localStorage.setItem("tasks", JSON.stringify(tasks));
+  localStorage.setItem("projects", JSON.stringify(projects));
+  localStorage.setItem("darkMode", JSON.stringify(darkMode));
+}
+
+// ===== DASHBOARD =====
+function renderDashboard() {
+  title.textContent = "Dashboard";
+
+  main.innerHTML = `
+    <div class="header">
+      <h1>Dashboard</h1>
+      <div class="add-box">
+        <input id="taskInput" placeholder="New task...">
+        <button id="addBtn">Add</button>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card"><h3>Completed</h3><p id="completed">0</p></div>
+      <div class="card"><h3>Pending</h3><p id="pending">0</p></div>
+    </div>
+
+    <div class="tasks" id="taskList"></div>
+  `;
+
+  bindDashboard();
+  renderTasks();
+}
+
+function bindDashboard() {
+  const input = document.getElementById("taskInput");
+  const addBtn = document.getElementById("addBtn");
+
+  addBtn.onclick = () => {
+    if (input.value.trim()) {
+      tasks.push({ text: input.value, done: false });
+      input.value = "";
+      save();
+      renderTasks();
+    }
+  };
+}
+
+function renderTasks() {
+  const list = document.getElementById("taskList");
+  const completedEl = document.getElementById("completed");
+  const pendingEl = document.getElementById("pending");
+
+  list.innerHTML = "";
+  let completed = 0;
+
+  tasks.forEach((t, i) => {
+    const div = document.createElement("div");
+    div.className = "task";
+
+    const span = document.createElement("span");
+    span.textContent = t.text;
+
+    if (t.done) {
+      span.style.textDecoration = "line-through";
+      completed++;
+    }
+
+    span.onclick = () => {
+      tasks[i].done = !tasks[i].done;
+      save();
+      renderTasks();
+    };
+
+    const del = document.createElement("button");
+    del.textContent = "X";
+    del.onclick = () => {
+      tasks.splice(i, 1);
+      save();
+      renderTasks();
+    };
+
+    div.appendChild(span);
+    div.appendChild(del);
+    list.appendChild(div);
+  });
+
+  completedEl.textContent = completed;
+  pendingEl.textContent = tasks.length - completed;
+}
+
+// ===== PROJECTS =====
+function renderProjects() {
+  title.textContent = "Projects";
+
+  main.innerHTML = `
+    <div class="header">
+      <h1>Projects</h1>
+      <div class="add-box">
+        <input id="projectInput" placeholder="New project...">
+        <button id="addProject">Add</button>
+      </div>
+    </div>
+
+    <div id="projectList"></div>
+  `;
+
+  const input = document.getElementById("projectInput");
+  const btn = document.getElementById("addProject");
+  const list = document.getElementById("projectList");
+
+  function renderList() {
+    list.innerHTML = "";
+
+    projects.forEach((p, i) => {
+      const div = document.createElement("div");
+      div.className = "task";
+      div.textContent = p;
+
+      const del = document.createElement("button");
+      del.textContent = "X";
+      del.onclick = () => {
+        projects.splice(i, 1);
+        save();
+        renderList();
+      };
+
+      div.appendChild(del);
+      list.appendChild(div);
+    });
+  }
+
+  btn.onclick = () => {
+    if (input.value.trim()) {
+      projects.push(input.value);
+      input.value = "";
+      save();
+      renderList();
+    }
+  };
+
+  renderList();
+}
+
+// ===== SETTINGS =====
+function renderSettings() {
+  title.textContent = "Settings";
+
+  main.innerHTML = `
+    <div class="header">
+      <h1>Settings</h1>
+    </div>
+
+    <div class="task">
+      <span>Dark Mode</span>
+      <button id="toggleMode">${darkMode ? "ON" : "OFF"}</button>
+    </div>
+  `;
+
+  const btn = document.getElementById("toggleMode");
+
+  btn.onclick = () => {
+    darkMode = !darkMode;
+    applyTheme();
+    save();
+    renderSettings();
+  };
+}
+
+// ===== THEME =====
+function applyTheme() {
+  if (!darkMode) {
+    document.body.style.background = "#f1f5f9";
+    document.body.style.color = "#111";
+  } else {
+    document.body.style.background = "#0f172a";
+    document.body.style.color = "white";
+  }
+}
+
+// ===== NAVIGATION =====
+document.querySelectorAll(".menu-item").forEach(item => {
+  item.addEventListener("click", () => {
+    const text = item.textContent;
+
+    if (text === "Dashboard") renderDashboard();
+    if (text === "Projects") renderProjects();
+    if (text === "Settings") renderSettings();
+  });
+});
+
+// INIT
+applyTheme();
+renderDashboard();
+
+// ===== LERP CURSOR =====
+let mx=0,my=0,x=0,y=0,gx=0,gy=0;
+const cursor = document.querySelector(".cursor");
+const glow = document.querySelector(".glow");
+
+document.addEventListener("mousemove", e => {
+  mx = e.clientX;
+  my = e.clientY;
+});
+
+function loop() {
+  x += (mx - x) * 0.12;
+  y += (my - y) * 0.12;
+
+  gx += (mx - gx) * 0.07;
+  gy += (my - gy) * 0.07;
+
+  cursor.style.left = x + "px";
+  cursor.style.top = y + "px";
+
+  glow.style.left = gx + "px";
+  glow.style.top = gy + "px";
+
+  requestAnimationFrame(loop);
+}
+loop();
+
+// CLICK EFFECT
+document.addEventListener("mousedown", () => {
+  cursor.style.transform = "translate(-50%, -50%) scale(0.6)";
+});
+document.addEventListener("mouseup", () => {
+  cursor.style.transform = "translate(-50%, -50%) scale(1)";
+});
+</script>
+
+</body>
+</html>
